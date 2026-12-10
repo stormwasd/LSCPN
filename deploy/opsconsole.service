@@ -1,0 +1,26 @@
+[Unit]
+Description=Ops Console
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opsconsole
+Group=opsconsole
+# Add SupplementaryGroups=opsproxy when managing a local HAProxy.
+WorkingDirectory=/opt/opsconsole
+EnvironmentFile=/etc/opsconsole/console.env
+StateDirectory=opsconsole
+Environment=OPS_DB=/var/lib/opsconsole/ops.sqlite3
+ExecStart=/opt/opsconsole/.venv/bin/python -m opsconsole
+Restart=on-failure
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+

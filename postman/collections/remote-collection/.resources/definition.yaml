@@ -1,0 +1,5 @@
+$kind: collection
+name: Remote Collection
+description: Run with a local sample-mode console.
+variables:
+  base_url: 'http://127.0.0.1:8013'

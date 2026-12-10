@@ -1,0 +1,13 @@
+$kind: http-request
+name: Health
+method: GET
+url: '{{base_url}}/api/health'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('database health endpoint responds', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().status).to.eql('ok');
+      });
+

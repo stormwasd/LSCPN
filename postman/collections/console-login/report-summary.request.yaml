@@ -1,0 +1,17 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/overview'
+order: 2400
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('report counts reconcile to the saved snapshot total', () => {
+        pm.response.to.have.status(200);
+        const reports = pm.response.json().reports;
+        pm.expect(reports).to.be.an('array');
+        reports.forEach(report => {
+          pm.expect(Object.values(report.counts).reduce((sum, value) => sum + value, 0)).to.eql(report.total);
+          pm.expect(report.counts.healthy).to.eql(report.healthy);
+        });
+        pm.collectionVariables.set('report_id', reports[0]?.id || 'missing');
+      });

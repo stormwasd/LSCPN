@@ -1,0 +1,12 @@
+$kind: http-request
+name: Verify asset is absent
+method: GET
+url: '{{base_url}}/api/overview'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('asset is absent from inventory', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().servers.some(asset => asset.id === pm.collectionVariables.get('asset_id'))).to.eql(false);
+      });

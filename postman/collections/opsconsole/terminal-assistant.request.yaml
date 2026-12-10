@@ -1,0 +1,18 @@
+$kind: http-request
+name: Terminal assistant requires an administrator session
+method: POST
+url: '{{base_url}}/api/servers/example/terminal-assistant'
+order: 3500
+headers:
+  X-Ops-Action: '1'
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"mode":"command","question":"检查磁盘"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('unauthenticated terminal assistant access is denied', () => {
+        const demo = pm.collectionVariables.get('demo_mode') === 'true';
+        pm.response.to.have.status(demo ? 403 : 401);
+      });

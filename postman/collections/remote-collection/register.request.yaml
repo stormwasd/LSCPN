@@ -1,0 +1,21 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/servers'
+order: 2000
+headers:
+  X-Ops-Action: '1'
+  X-Ops-Simulation: '1'
+body:
+  type: json
+  content: |-
+    {"name":"Postman remote fixture","address":"remote-{{$timestamp}}.test","remote":{"method":"ssh","username":"fixture","password":"sample-mode-only"}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('registers SSH collection without issuing an agent token', () => {
+        pm.response.to.have.status(201);
+        const asset = pm.response.json();
+        pm.expect(asset.collector).to.eql('ssh');
+        pm.expect(asset).not.to.have.property('token');
+        pm.collectionVariables.set('server_id', asset.id);
+      });

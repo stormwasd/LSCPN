@@ -1,0 +1,10 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/servers/{{server_id}}'
+order: 3000
+headers:
+  X-Ops-Action: '1'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('removes the temporary asset', () => pm.response.to.have.status(200));

@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/login'
+order: 1000
+headers:
+  X-Ops-Action: '1'
+body:
+  type: json
+  content: '{"username":"invalid","password":"123456"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('unknown username is rejected', () => pm.response.to.have.status(401));

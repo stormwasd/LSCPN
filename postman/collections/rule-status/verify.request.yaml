@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/overview'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('rule contents survive the status changes', () => {
+        pm.response.to.have.status(200);
+        const rule = pm.response.json().rules.find(item => item.id === pm.collectionVariables.get('rule_id'));
+        pm.expect(rule.enabled).to.eql(0);
+        pm.expect(rule.threshold).to.eql(85);
+        pm.expect(rule.duration).to.eql(30);
+        pm.expect(rule.channels).to.eql([]);
+      });

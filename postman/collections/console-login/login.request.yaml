@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/login'
+order: 2000
+headers:
+  X-Ops-Action: '1'
+body:
+  type: json
+  content: '{"username":"admin","password":"123456"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('initial credentials create a protected session', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().authenticated).to.eql(true);
+        pm.expect(pm.response.headers.get('Set-Cookie')).to.include('HttpOnly');
+      });

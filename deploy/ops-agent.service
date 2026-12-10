@@ -1,0 +1,23 @@
+[Unit]
+Description=Ops Console Metrics Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opsagent
+Group=opsagent
+WorkingDirectory=/opt/opsconsole
+EnvironmentFile=/etc/opsconsole/agent.env
+ExecStart=/opt/opsconsole/.venv/bin/python -m opsconsole.agent
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,16 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/rules/{{rule_id}}/status'
+order: 2000
+headers:
+  X-Ops-Action: '1'
+body:
+  type: json
+  content: '{"enabled":true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('enables the rule', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().enabled).to.eql(true);
+      });

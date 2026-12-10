@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/logout'
+order: 3000
+headers:
+  X-Ops-Action: '1'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('logout clears the session', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().authenticated).to.eql(false);
+      });

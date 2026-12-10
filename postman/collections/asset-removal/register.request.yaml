@@ -1,0 +1,20 @@
+$kind: http-request
+name: Register temporary asset
+method: POST
+url: '{{base_url}}/api/servers'
+order: 1000
+headers:
+  X-Ops-Action: '1'
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"name":"Postman removal check","address":"postman-remove-{{$timestamp}}.test"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('temporary asset registered', () => {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.json().id).to.be.a('string');
+        pm.collectionVariables.set('asset_id', pm.response.json().id);
+      });

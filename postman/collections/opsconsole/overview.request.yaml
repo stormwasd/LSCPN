@@ -1,0 +1,20 @@
+$kind: http-request
+name: Overview access
+method: GET
+url: '{{base_url}}/api/overview'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('real assets require an authenticated session', () => {
+        if (pm.collectionVariables.get('demo_mode') === 'true') {
+          pm.response.to.have.status(200);
+          const data = pm.response.json();
+          pm.expect(data.servers).to.be.an('array').and.not.empty;
+          pm.expect(data.clusters).to.be.an('array');
+          pm.expect(data.servers.every(server => !('token' in server))).to.eql(true);
+        } else {
+          pm.response.to.have.status(401);
+        }
+      });
+

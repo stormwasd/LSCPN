@@ -1,0 +1,5 @@
+$kind: collection
+name: Rule Status
+description: Test against an isolated sample console.
+variables:
+  base_url: 'http://127.0.0.1:8017'

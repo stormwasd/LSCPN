@@ -1,0 +1,20 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/servers/connection-test'
+order: 1000
+headers:
+  X-Ops-Action: '1'
+  X-Ops-Simulation: '1'
+body:
+  type: json
+  content: |-
+    {"address":"fixture.test","remote":{"method":"winrm","username":"fixture","password":"sample-mode-only"}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('returns a Windows sample without credentials', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().simulated).to.eql(true);
+        pm.expect(pm.response.json().sample.platform).to.include('Windows');
+        pm.expect(pm.response.text()).not.to.include('sample-mode-only');
+      });

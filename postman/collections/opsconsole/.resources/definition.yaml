@@ -1,0 +1,6 @@
+$kind: collection
+name: Ops Console Smoke
+description: Read-only checks against the running sample or authenticated local console.
+variables:
+  base_url: 'http://127.0.0.1:8000'
+

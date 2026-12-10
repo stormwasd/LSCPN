@@ -1,0 +1,14 @@
+$kind: http-request
+name: Remove temporary asset
+method: DELETE
+url: '{{base_url}}/api/servers/{{asset_id}}'
+order: 2000
+headers:
+  X-Ops-Action: '1'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('removal succeeds', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().ok).to.eql(true);
+      });

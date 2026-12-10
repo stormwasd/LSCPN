@@ -1,0 +1,12 @@
+$kind: http-request
+name: Reject writes without the browser action header
+method: POST
+url: '{{base_url}}/api/reports'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('cross-origin write does not save a report', () => {
+        pm.response.to.have.status(pm.collectionVariables.get('demo_mode') === 'true' ? 403 : 401);
+      });
+

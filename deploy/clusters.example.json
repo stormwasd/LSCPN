@@ -1,0 +1,19 @@
+[
+  {
+    "id": "web",
+    "name": "业务应用集群",
+    "description": "应用入口",
+    "backend": "application",
+    "socket": "/run/haproxy/ops.sock",
+    "state_file": "/var/lib/haproxy-runtime/server.state",
+    "min_members": 2,
+    "verify_seconds": 35,
+    "slots": {
+      "10.0.1.101": "web01",
+      "10.0.1.102": "web02",
+      "10.0.1.103": "web03",
+      "10.0.1.111": "web04"
+    }
+  }
+]
+

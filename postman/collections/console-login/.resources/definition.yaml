@@ -1,0 +1,5 @@
+$kind: collection
+name: Console Login
+description: Checks against the local console with its initial login.
+variables:
+  base_url: 'http://127.0.0.1:8000'

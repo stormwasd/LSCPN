@@ -1,0 +1,14 @@
+$kind: http-request
+name: Session and data mode
+method: GET
+url: '{{base_url}}/api/session'
+order: 2000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('session exposes data mode explicitly', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().demo).to.be.a('boolean');
+      });
+      pm.collectionVariables.set('demo_mode', String(pm.response.json().demo));
+

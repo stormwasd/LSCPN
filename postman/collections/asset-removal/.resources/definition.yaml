@@ -1,0 +1,5 @@
+$kind: collection
+name: Asset Removal
+description: Run against an isolated sample instance.
+variables:
+  base_url: 'http://127.0.0.1:8011'
