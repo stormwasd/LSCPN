@@ -170,12 +170,12 @@ export function mountAssistant(dialog, assetId, terminal, canPaste) {
     pending = request;
     result.replaceChildren();
     submit.disabled = true;
-    status.textContent = "正在生成建议…";
+    status.textContent = selectedModelId === "local" ? "正在生成建议…" : "正在调用模型分析，请稍候…";
     try {
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Ops-Action": "1" },
-        signal: AbortSignal.any([request.signal, lifetime.signal, AbortSignal.timeout(25000)]),
+        signal: AbortSignal.any([request.signal, lifetime.signal, AbortSignal.timeout(130000)]),
         body: JSON.stringify({
           mode: mode.value,
           use_model: selectedModelId !== "local",

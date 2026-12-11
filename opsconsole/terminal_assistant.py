@@ -125,7 +125,7 @@ def local_answer(question, output):
 
 
 def parse_structured_result(text):
-    raw = (text or "").strip()
+    raw = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL | re.IGNORECASE).strip()
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", raw, re.DOTALL | re.IGNORECASE)
     if fenced:
         raw = fenced.group(1).strip()
@@ -153,6 +153,29 @@ def _headers(api_key):
     return headers
 
 
+def post_chat_completions(url, headers, payload, timeout=(8, 120), post_fn=None):
+    """Post to an OpenAI-compatible chat/completions endpoint.
+    For non-OpenAI/DeepSeek hosts (self-hosted Qwen/vLLM/Strata/Basalt/DashScope), pass
+    chat_template_kwargs.enable_thinking=False so reasoning models respond fast without
+    burning max_tokens on hidden chain-of-thought; transparently retry without it on HTTP 400/422.
+    """
+    sender = post_fn or requests.post
+    host = (urlsplit(url).hostname or "").lower()
+    use_fast_hint = host not in {"api.openai.com", "api.deepseek.com"}
+    first_payload = {**payload, "chat_template_kwargs": {"enable_thinking": False}} if use_fast_hint else payload
+    with sender(url, headers=headers, json=first_payload,
+                timeout=timeout, allow_redirects=False) as response:
+        if use_fast_hint and response.status_code in {400, 422}:
+            pass
+        else:
+            response.raise_for_status()
+            return response.json()
+    with sender(url, headers=headers, json=payload,
+                timeout=timeout, allow_redirects=False) as retry_response:
+        retry_response.raise_for_status()
+        return retry_response.json()
+
+
 def model_answer(config, mode, question, output):
     content = {
         "mode": mode,
@@ -173,12 +196,12 @@ def model_answer(config, mode, question, output):
         }
         payload = {
             "model": config.model, "store": False, "instructions": INSTRUCTIONS,
-            "input": json.dumps(content, ensure_ascii=False), "max_output_tokens": 550,
+            "input": json.dumps(content, ensure_ascii=False), "max_output_tokens": 1200,
             "text": {"format": {"type": "json_schema", "name": "terminal_assistance",
                                 "schema": schema, "strict": True}},
         }
         with requests.post(url, headers=_headers(config.api_key), json=payload,
-                           timeout=(4, 18), allow_redirects=False) as response:
+                           timeout=(8, 120), allow_redirects=False) as response:
             response.raise_for_status()
             data = response.json()
         if data.get("status") != "completed":
@@ -196,16 +219,13 @@ def model_answer(config, mode, question, output):
     payload = {
         "model": config.model,
         "temperature": 0.2,
-        "max_tokens": 550,
+        "max_tokens": 2048,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": json.dumps(content, ensure_ascii=False)},
         ],
     }
-    with requests.post(url, headers=_headers(config.api_key), json=payload,
-                       timeout=(4, 24), allow_redirects=False) as response:
-        response.raise_for_status()
-        data = response.json()
+    data = post_chat_completions(url, _headers(config.api_key), payload, timeout=(8, 120))
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices:
         raise ValueError("Empty choices")
@@ -269,15 +289,26 @@ def test_ai_connection(config):
 
 def advise(settings, mode, question, output, source, config=None):
     notice = None
+    failure_kind = None
     if config is None:
         config = resolve_ai_config(settings)
     if source == "ai":
         try:
             answer, ids = model_answer(config, mode, question, output)
-        except (requests.RequestException, ValueError, AttributeError, KeyError, TypeError):
+        except requests.exceptions.Timeout:
             source = "local"
-            notice = "模型暂时不可用，以下是本地排障建议。"
+            failure_kind = "timeout"
+            notice = "模型响应超时（超过 120 秒），以下是本地排障建议。"
+        except requests.RequestException as exc:
+            source = "local"
+            failure_kind = "connection"
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            notice = f"模型接口调用失败（HTTP {code}），以下是本地排障建议。" if code else "模型接口暂时不可达，以下是本地排障建议。"
+        except (ValueError, AttributeError, KeyError, TypeError):
+            source = "local"
+            failure_kind = "format"
+            notice = "模型返回内容未能解析为结构化建议，已回退本地排障建议。"
     if source == "local":
         answer, ids = local_answer(question, output)
-    return {"source": source, "notice": notice, "answer": answer,
+    return {"source": source, "notice": notice, "failure_kind": failure_kind, "answer": answer,
             "suggestions": [asdict(COMMANDS[key]) for key in ids]}

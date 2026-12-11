@@ -1139,9 +1139,9 @@ def create_app(settings: Settings):
                     if result["source"] == "ai":
                         db.execute("UPDATE ai_models SET status='ok',latency_ms=?,status_error=NULL,checked_at=? WHERE id=?",
                                    (elapsed_ms, now(), model_row["id"]))
-                    elif result.get("notice"):
+                    elif result.get("failure_kind") == "connection":
                         db.execute("UPDATE ai_models SET status='error',status_error=?,checked_at=? WHERE id=?",
-                                   ("模型调用失败", now(), model_row["id"]))
+                                   ("模型接口不可达或鉴权失败", now(), model_row["id"]))
             result["model_id"] = data.model_id or (model_row["id"] if model_row is not None and "id" in model_row.keys() and model_row["id"] != 1 else ("env" if config.origin == "env" else "local"))
             return result
         finally:
@@ -1533,9 +1533,9 @@ def create_app(settings: Settings):
                     if result["source"] == "ai":
                         db.execute("UPDATE ai_models SET status='ok',latency_ms=?,status_error=NULL,checked_at=? WHERE id=?",
                                    (elapsed_ms, now(), model_row["id"]))
-                    elif result.get("notice"):
+                    elif result.get("failure_kind") == "connection":
                         db.execute("UPDATE ai_models SET status='error',status_error=?,checked_at=? WHERE id=?",
-                                   ("模型调用失败", now(), model_row["id"]))
+                                   ("模型接口不可达或鉴权失败", now(), model_row["id"]))
             result["model"] = config.model if result["source"] == "ai" else None
             return result
         finally:

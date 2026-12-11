@@ -1106,7 +1106,7 @@ async function runGlobalAgent(question = "") {
     state.agentResult = await request("/agent/analyze", {
       method: "POST",
       body: { question, model_id: state.agentModelId || null },
-      timeout: 30000,
+      timeout: 130000,
     });
     await loadPickerModels(true);
   } catch (error) {

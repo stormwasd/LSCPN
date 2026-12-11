@@ -5,7 +5,7 @@ import requests
 
 from .forecast import proactive_warnings
 from .scheduler import recommend_dispatch, topology_snapshot
-from .terminal_assistant import AIConfig, _headers, endpoint_url, is_loopback_url
+from .terminal_assistant import AIConfig, _headers, endpoint_url, is_loopback_url, post_chat_completions
 
 AGENT_INSTRUCTIONS = (
     "你是南方电网分布式多元算力网络智能决策与调度控制系统的全局算网智能体（电算协同与运调专家）。"
@@ -173,33 +173,32 @@ def _model_synthesize(config: AIConfig, ctx, question=""):
     if config.provider == "openai_responses":
         payload = {
             "model": config.model, "store": False, "instructions": system_prompt,
-            "input": json.dumps(compact_ctx, ensure_ascii=False), "max_output_tokens": 700,
+            "input": json.dumps(compact_ctx, ensure_ascii=False), "max_output_tokens": 1200,
         }
-    else:
-        payload = {
-            "model": config.model, "temperature": 0.2, "max_tokens": 700,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": json.dumps(compact_ctx, ensure_ascii=False)},
-            ],
-        }
-    with requests.post(url, headers=_headers(config.api_key), json=payload,
-                       timeout=(5, 25), allow_redirects=False) as response:
-        response.raise_for_status()
-        data = response.json()
-    if config.provider == "openai_responses":
+        with requests.post(url, headers=_headers(config.api_key), json=payload,
+                           timeout=(8, 120), allow_redirects=False) as response:
+            response.raise_for_status()
+            data = response.json()
         text = ""
         for item in data.get("output", []):
             for part in item.get("content", []):
                 if part.get("type") == "output_text":
                     text += part.get("text", "")
     else:
+        payload = {
+            "model": config.model, "temperature": 0.2, "max_tokens": 2048,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(compact_ctx, ensure_ascii=False)},
+            ],
+        }
+        data = post_chat_completions(url, _headers(config.api_key), payload, timeout=(8, 120), post_fn=requests.post)
         choices = data.get("choices") or []
         msg = choices[0].get("message") if choices else {}
         text = msg.get("content") or ""
         if isinstance(text, list):
             text = "".join(part.get("text", "") for part in text if isinstance(part, dict))
-    raw = text.strip()
+    raw = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE).strip()
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", raw, re.DOTALL | re.IGNORECASE)
     if fenced:
         raw = fenced.group(1).strip()
@@ -224,12 +223,24 @@ def run_agent(store, db, config: AIConfig, question=""):
     use_ai = bool(config and config.enabled and (config.api_key or is_loopback_url(config.base_url)))
     source = "ai" if use_ai else "local"
     notice = None
+    failure_kind = None
     if use_ai:
         try:
             answer, chosen = _model_synthesize(config, ctx, question=question)
+        except requests.exceptions.Timeout:
+            source = "local"
+            failure_kind = "timeout"
+            notice = "模型响应超时（超过 120 秒），已自动切换为本地算网决策引擎。"
+            answer, chosen = _local_synthesize(ctx, question=question)
+        except requests.RequestException:
+            source = "local"
+            failure_kind = "connection"
+            notice = "大模型接口暂不可达，已自动切换为本地算网决策引擎。"
+            answer, chosen = _local_synthesize(ctx, question=question)
         except Exception:
             source = "local"
-            notice = "大模型接口暂不可达，已自动切换为本地算网决策引擎。"
+            failure_kind = "format"
+            notice = "大模型输出格式未满足结构化要求，已自动切换为本地算网决策引擎。"
             answer, chosen = _local_synthesize(ctx, question=question)
     else:
         answer, chosen = _local_synthesize(ctx, question=question)
@@ -237,6 +248,7 @@ def run_agent(store, db, config: AIConfig, question=""):
         "source": source,
         "model": config.model if source == "ai" else "本地算网决策引擎",
         "notice": notice,
+        "failure_kind": failure_kind,
         "health_score": health_score,
         "answer": answer,
         "actions": chosen,
